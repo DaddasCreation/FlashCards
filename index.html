@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Biology Flashcards — Year 8 QLD</title>
+<style>
+  :root{
+    --ink:#eee7d3;
+    --ink-dim:#b9b39d;
+    --bg-0:#182620;
+    --bg-1:#20362c;
+    --card:#f4efdd;
+    --card-shadow:#0d1712;
+    --moss:#4f7a45;
+    --moss-dark:#345031;
+    --amber:#d9a441;
+    --amber-dark:#8a651f;
+    --rust:#b8552f;
+    --rust-dark:#733216;
+    --line: rgba(238,231,211,0.18);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{
+    margin:0; padding:0; height:100%;
+    background:var(--bg-0);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    overscroll-behavior:none;
+  }
+  @font-face{
+    font-family:'FGSerif';
+    src:local('Georgia');
+  }
+  #app{
+    position:relative;
+    height:100dvh;
+    width:100vw;
+    display:flex;
+    flex-direction:column;
+    background:
+      radial-gradient(circle at 15% 8%, var(--bg-1), transparent 60%),
+      var(--bg-0);
+    overflow:hidden;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  /* ---------- top bar ---------- */
+  #topbar{
+    flex:0 0 auto;
+    padding:14px 18px 10px;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  #titlerow{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:8px;
+  }
+  #title{
+    font-family:Georgia,'Times New Roman',serif;
+    font-weight:700;
+    font-style:italic;
+    font-size:15px;
+    color:var(--ink);
+    letter-spacing:0.2px;
+  }
+  #counter{
+    font-family:'Courier New',monospace;
+    font-size:12px;
+    color:var(--ink-dim);
+    letter-spacing:0.5px;
+    white-space:nowrap;
+  }
+  #progress-track{
+    height:3px;
+    width:100%;
+    background:var(--line);
+    border-radius:2px;
+    overflow:hidden;
+  }
+  #progress-fill{
+    height:100%;
+    width:0%;
+    background:var(--amber);
+    transition:width .25s ease;
+  }
+  #chiprow{
+    display:flex;
+    gap:6px;
+    overflow-x:auto;
+    padding-bottom:2px;
+    scrollbar-width:none;
+  }
+  #chiprow::-webkit-scrollbar{display:none;}
+  .chip{
+    flex:0 0 auto;
+    font-family:'Courier New',monospace;
+    font-size:10.5px;
+    letter-spacing:0.4px;
+    color:var(--ink-dim);
+    border:1px solid var(--line);
+    padding:4px 9px;
+    border-radius:20px;
+    background:transparent;
+    white-space:nowrap;
+  }
+  .chip.active{
+    color:var(--bg-0);
+    background:var(--amber);
+    border-color:var(--amber);
+    font-weight:700;
+  }
+
+  /* ---------- card stage ---------- */
+  #stage{
+    flex:1 1 auto;
+    position:relative;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:6px 22px 4px;
+    min-height:0;
+  }
+  #cardwrap{
+    position:relative;
+    width:100%;
+    max-width:420px;
+    height:100%;
+    max-height:520px;
+    perspective:1600px;
+  }
+  .card{
+    position:absolute;
+    inset:0;
+    border-radius:14px;
+    transform-style:preserve-3d;
+    transition:transform .12s ease-out, opacity .12s ease-out;
+    cursor:pointer;
+    will-change:transform;
+  }
+  .card.animating{transition:transform .45s cubic-bezier(.2,.7,.3,1), opacity .45s ease;}
+  .face{
+    position:absolute;
+    inset:0;
+    border-radius:14px;
+    background:var(--card);
+    box-shadow:0 18px 34px -12px var(--card-shadow), 0 2px 0 rgba(0,0,0,0.15);
+    backface-visibility:hidden;
+    display:flex;
+    flex-direction:column;
+    padding:0;
+    overflow:hidden;
+    border:1px solid rgba(0,0,0,0.06);
+  }
+  .face.back{ transform:rotateY(180deg); }
+  .card.flipped .front{ transform:rotateY(180deg); }
+  .card.flipped .back{ transform:rotateY(360deg); }
+
+  .perf{
+    flex:0 0 auto;
+    height:20px;
+    display:flex;
+    align-items:center;
+    justify-content:space-evenly;
+    background:repeating-linear-gradient(90deg, transparent 0 10px, rgba(0,0,0,0.05) 10px 11px);
+    border-bottom:1px dashed rgba(0,0,0,0.18);
+  }
+  .perf i{
+    width:7px;height:7px;border-radius:50%;
+    background:var(--bg-0);
+    opacity:0.85;
+  }
+  .specimen-row{
+    flex:0 0 auto;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:14px 20px 0;
+    font-family:'Courier New',monospace;
+  }
+  .specimen-id{
+    font-size:11px;
+    letter-spacing:1px;
+    color:#7c7458;
+    font-weight:700;
+  }
+  .topic-tag{
+    font-size:10.5px;
+    letter-spacing:0.6px;
+    text-transform:uppercase;
+    color:var(--moss-dark);
+    background:rgba(79,122,69,0.14);
+    border:1px solid rgba(79,122,69,0.35);
+    padding:3px 9px;
+    border-radius:20px;
+  }
+  .diff-dot-row{
+    display:flex;
+    align-items:center;
+    gap:4px;
+  }
+  .diff-dot{
+    width:6px;height:6px;border-radius:50%;
+    background:rgba(0,0,0,0.14);
+  }
+  .diff-dot.on.easy{background:var(--moss);}
+  .diff-dot.on.medium{background:var(--amber);}
+  .diff-dot.on.hard{background:var(--rust);}
+
+  .face-body{
+    flex:1 1 auto;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:14px 26px 8px;
+    text-align:center;
+    min-height:0;
+  }
+  .qtext{
+    font-family:Georgia,'Times New Roman',serif;
+    font-size:clamp(19px, 5.6vw, 25px);
+    line-height:1.36;
+    color:#241f14;
+    font-weight:400;
+  }
+  .atext{
+    font-family:Georgia,'Times New Roman',serif;
+    font-size:clamp(18px, 5.2vw, 23px);
+    line-height:1.36;
+    color:#1e3016;
+    font-weight:700;
+  }
+  .face-footer{
+    flex:0 0 auto;
+    padding:10px 20px 16px;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+  }
+  .hintbox{
+    font-family:-apple-system,sans-serif;
+    font-size:12.5px;
+    line-height:1.5;
+    color:#5a5540;
+    background:rgba(217,164,65,0.14);
+    border:1px dashed rgba(217,164,65,0.55);
+    border-radius:8px;
+    padding:8px 10px;
+  }
+  .hintbox b{color:var(--amber-dark);}
+  .taphint{
+    text-align:center;
+    font-family:'Courier New',monospace;
+    font-size:10px;
+    letter-spacing:1.2px;
+    text-transform:uppercase;
+    color:#a39d84;
+  }
+
+  /* ---------- controls ---------- */
+  #controls{
+    flex:0 0 auto;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:14px;
+    padding:10px 18px calc(16px + env(safe-area-inset-bottom));
+  }
+  .ctrlbtn{
+    -webkit-appearance:none;
+    appearance:none;
+    border:1px solid var(--line);
+    background:rgba(255,255,255,0.02);
+    color:var(--ink);
+    border-radius:50%;
+    width:50px;height:50px;
+    display:flex;align-items:center;justify-content:center;
+    font-size:19px;
+    cursor:pointer;
+    user-select:none;
+  }
+  .ctrlbtn:active{background:rgba(255,255,255,0.08);}
+  .ctrlbtn.big{
+    width:58px;height:58px;
+    background:var(--amber);
+    border-color:var(--amber);
+    color:#241f14;
+    font-size:21px;
+  }
+  .ctrlbtn.big:active{background:var(--amber-dark); border-color:var(--amber-dark);}
+  .ctrlbtn:disabled{opacity:0.3;}
+  .ctrlbtn.small{
+    width:40px;height:40px;
+    font-size:15px;
+  }
+
+  #donescreen{
+    position:absolute;
+    inset:0;
+    display:none;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+    gap:16px;
+    text-align:center;
+    padding:0 34px;
+  }
+  #donescreen.show{display:flex;}
+  #donescreen h2{
+    font-family:Georgia,serif;
+    font-style:italic;
+    color:var(--ink);
+    font-size:24px;
+    margin:0;
+  }
+  #donescreen p{
+    color:var(--ink-dim);
+    font-size:13px;
+    margin:0;
+    font-family:'Courier New',monospace;
+  }
+  #restartbtn{
+    margin-top:6px;
+    border:1px solid var(--amber);
+    color:var(--amber);
+    background:transparent;
+    padding:11px 22px;
+    border-radius:24px;
+    font-size:13px;
+    letter-spacing:0.5px;
+    font-family:'Courier New',monospace;
+    text-transform:uppercase;
+    cursor:pointer;
+  }
+  #restartbtn:active{background:rgba(217,164,65,0.15);}
+
+  .sr-only{
+    position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+    overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <h1 class="sr-only">Interactive flashcard quiz for Year 8 Queensland biology, with flip cards and swipe navigation.</h1>
+
+  <div id="topbar">
+    <div id="titlerow">
+      <span id="title">Year 8 Biology — field cards</span>
+      <span id="counter">1 / 22</span>
+    </div>
+    <div id="progress-track"><div id="progress-fill"></div></div>
+    <div id="chiprow"></div>
+  </div>
+
+  <div id="stage">
+    <div id="cardwrap"></div>
+    <div id="donescreen">
+      <h2>Deck complete</h2>
+      <p id="donestats">22 / 22 cards reviewed</p>
+      <button id="restartbtn">Shuffle &amp; restart</button>
+    </div>
+  </div>
+
+  <div id="controls">
+    <button class="ctrlbtn small" id="shuffleBtn" aria-label="Shuffle deck" title="Shuffle">&#8635;</button>
+    <button class="ctrlbtn" id="prevBtn" aria-label="Previous card">&#8592;</button>
+    <button class="ctrlbtn big" id="flipBtn" aria-label="Flip card">&#8635;&#65038;</button>
+    <button class="ctrlbtn" id="nextBtn" aria-label="Next card">&#8594;</button>
+    <button class="ctrlbtn small" id="hintBtn" aria-label="Toggle hint" title="Hint">?</button>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  var DATA = {
+  "flashcards": [
+    {"id":"bio_001","topic":"Cells","question":"What is the basic unit of life in all living things?","answer":"The cell","hint":"Think about the smallest organised structure that can carry out life processes.","difficulty":"easy"},
+    {"id":"bio_002","topic":"Cells","question":"What is the main function of the cell membrane?","answer":"It controls what enters and leaves the cell.","hint":"Think of the membrane as a boundary between the cell and its surroundings.","difficulty":"easy"},
+    {"id":"bio_003","topic":"Cells","question":"What is the function of the nucleus in a typical plant or animal cell?","answer":"It contains the cell's genetic material and helps control cell activities.","hint":"It acts somewhat like the cell's control centre.","difficulty":"easy"},
+    {"id":"bio_004","topic":"Cells","question":"Which cell structure is the main site of aerobic respiration?","answer":"The mitochondrion (mitochondria)","hint":"These structures help release usable energy from food.","difficulty":"medium"},
+    {"id":"bio_005","topic":"Cells","question":"What is the main function of chloroplasts in plant cells?","answer":"They are the main site of photosynthesis.","hint":"They contain chlorophyll and are associated with capturing light energy.","difficulty":"easy"},
+    {"id":"bio_006","topic":"Cells","question":"Name two structures found in plant cells that are not normally found in animal cells.","answer":"A cell wall and chloroplasts.","hint":"Think about structures that support a plant and allow it to capture light energy.","difficulty":"medium"},
+    {"id":"bio_007","topic":"Cells","question":"Why is a plant cell's cell wall useful?","answer":"It provides support and helps the cell keep its shape.","hint":"Consider what would help a plant cell resist changes in shape.","difficulty":"medium"},
+    {"id":"bio_008","topic":"Cells","question":"What is a unicellular organism?","answer":"An organism made of a single cell.","hint":"The prefix 'uni-' means one.","difficulty":"easy"},
+    {"id":"bio_009","topic":"Cell division","question":"Why do cells divide in multicellular organisms?","answer":"For growth and repair, and to replace old or damaged cells.","hint":"Think about what happens when an organism gets bigger or when cells are damaged.","difficulty":"medium"},
+    {"id":"bio_010","topic":"Cell division","question":"What is mitosis?","answer":"A type of cell division that produces new cells for growth and repair.","hint":"It is the process used when one cell divides to make new body cells.","difficulty":"medium"},
+    {"id":"bio_011","topic":"Organisation","question":"Put these levels of organisation in order from simplest to most complex: organ, cell, organ system, tissue.","answer":"Cell \u2192 tissue \u2192 organ \u2192 organ system","hint":"Small groups of similar cells form the next level.","difficulty":"medium"},
+    {"id":"bio_012","topic":"Organisation","question":"What is a tissue?","answer":"A group of similar cells working together to perform a particular function.","hint":"It is one level of organisation between cells and organs.","difficulty":"easy"},
+    {"id":"bio_013","topic":"Organisation","question":"What is an organ?","answer":"A structure made of different tissues working together to perform a specific function.","hint":"The heart and stomach are examples.","difficulty":"medium"},
+    {"id":"bio_014","topic":"Body systems","question":"What is the main function of the digestive system?","answer":"To break food down and absorb nutrients.","hint":"Think about what happens to food after it is swallowed.","difficulty":"easy"},
+    {"id":"bio_015","topic":"Body systems","question":"What is the main function of the respiratory system?","answer":"To exchange gases, taking in oxygen and removing carbon dioxide.","hint":"Think about breathing and the gases involved.","difficulty":"easy"},
+    {"id":"bio_016","topic":"Body systems","question":"Why do body systems need to work together?","answer":"Because different systems depend on one another to carry out life processes and keep the organism functioning.","hint":"No major body system works completely independently.","difficulty":"medium"},
+    {"id":"bio_017","topic":"Structure and function","question":"What does 'specialised cell' mean?","answer":"A cell adapted to carry out a particular function.","hint":"Think about how different jobs require different structures.","difficulty":"easy"},
+    {"id":"bio_018","topic":"Structure and function","question":"How are structure and function related in living things?","answer":"The structures of cells, tissues and organs are suited to the functions they perform.","hint":"Ask: how can a structure help something do its job?","difficulty":"medium"},
+    {"id":"bio_019","topic":"Plant biology","question":"What is the main function of roots in most plants?","answer":"To anchor the plant and absorb water and mineral ions from the soil.","hint":"Roots are underground structures with more than one important role.","difficulty":"easy"},
+    {"id":"bio_020","topic":"Plant biology","question":"What is the main function of leaves?","answer":"They are the main site of photosynthesis and are also involved in gas exchange.","hint":"Leaves are strongly associated with capturing light energy.","difficulty":"easy"},
+    {"id":"bio_021","topic":"Comparison","question":"A fish and a mammal both need oxygen. Why are their respiratory systems different?","answer":"They are adapted to obtain oxygen from different environments: fish from water and mammals from air.","hint":"Compare the environment each animal lives in.","difficulty":"medium"},
+    {"id":"bio_022","topic":"Comparison","question":"Why can a herbivore have a different digestive system from a carnivore?","answer":"Their digestive systems are adapted to process different types of food.","hint":"Compare the properties of plant material with animal tissue.","difficulty":"medium"}
+  ]
+  };
+
+  var ALL = DATA.flashcards.slice();
+  var TOPICS = [];
+  ALL.forEach(function(c){ if(TOPICS.indexOf(c.topic)===-1) TOPICS.push(c.topic); });
+
+  var deck = ALL.slice();
+  var index = 0;
+  var flipped = false;
+  var hintOn = false;
+  var activeTopic = "All";
+  var startX = null, startY = null, dragging = false, curDX = 0;
+
+  var cardwrap = document.getElementById('cardwrap');
+  var counter = document.getElementById('counter');
+  var progressFill = document.getElementById('progress-fill');
+  var chiprow = document.getElementById('chiprow');
+  var donescreen = document.getElementById('donescreen');
+  var donestats = document.getElementById('donestats');
+  var stage = document.getElementById('stage');
+
+  function shuffle(arr){
+    for(var i=arr.length-1;i>0;i--){
+      var j = Math.floor(Math.random()*(i+1));
+      var t = arr[i]; arr[i]=arr[j]; arr[j]=t;
+    }
+    return arr;
+  }
+
+  function buildChips(){
+    chiprow.innerHTML = "";
+    var labels = ["All"].concat(TOPICS);
+    labels.forEach(function(t){
+      var b = document.createElement('button');
+      b.className = 'chip' + (t===activeTopic ? ' active':'');
+      b.textContent = t;
+      b.addEventListener('click', function(){
+        activeTopic = t;
+        rebuildDeck();
+      });
+      chiprow.appendChild(b);
+    });
+  }
+
+  function rebuildDeck(){
+    deck = (activeTopic === "All") ? ALL.slice() : ALL.filter(function(c){return c.topic===activeTopic;});
+    index = 0;
+    flipped = false;
+    hintOn = false;
+    buildChips();
+    donescreen.classList.remove('show');
+    stage.style.visibility = 'visible';
+    renderCard();
+  }
+
+  function escapeHtml(s){
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function renderCard(){
+    if(deck.length === 0){ return; }
+    if(index >= deck.length){
+      donestats.textContent = deck.length + ' / ' + deck.length + ' cards reviewed';
+      donescreen.classList.add('show');
+      stage.querySelector('#cardwrap') && (cardwrap.style.visibility='hidden');
+      counter.textContent = deck.length + ' / ' + deck.length;
+      progressFill.style.width = '100%';
+      return;
+    }
+    donescreen.classList.remove('show');
+    cardwrap.style.visibility = 'visible';
+
+    var c = deck[index];
+    counter.textContent = (index+1) + ' / ' + deck.length;
+    progressFill.style.width = ((index) / deck.length * 100) + '%';
+
+    var diffs = ['easy','medium','hard'];
+    var diffDots = diffs.map(function(d){
+      return '<span class="diff-dot ' + (c.difficulty===d ? 'on '+d : '') + '"></span>';
+    }).join('');
+
+    cardwrap.innerHTML =
+      '<div class="card" id="theCard">' +
+        '<div class="face front">' +
+          '<div class="perf">' + Array(14).fill('<i></i>').join('') + '</div>' +
+          '<div class="specimen-row">' +
+            '<span class="specimen-id">' + c.id.toUpperCase() + '</span>' +
+            '<span class="topic-tag">' + escapeHtml(c.topic) + '</span>' +
+          '</div>' +
+          '<div class="face-body"><div class="qtext">' + escapeHtml(c.question) + '</div></div>' +
+          '<div class="face-footer">' +
+            (hintOn ? '<div class="hintbox"><b>Hint —</b> ' + escapeHtml(c.hint) + '</div>' : '') +
+            '<div class="taphint">Tap card to reveal answer</div>' +
+            '<div class="diff-dot-row" style="justify-content:center;">' + diffDots + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="face back">' +
+          '<div class="perf">' + Array(14).fill('<i></i>').join('') + '</div>' +
+          '<div class="specimen-row">' +
+            '<span class="specimen-id">' + c.id.toUpperCase() + '</span>' +
+            '<span class="topic-tag">ANSWER</span>' +
+          '</div>' +
+          '<div class="face-body"><div class="atext">' + escapeHtml(c.answer) + '</div></div>' +
+          '<div class="face-footer">' +
+            '<div class="hintbox"><b>Hint —</b> ' + escapeHtml(c.hint) + '</div>' +
+            '<div class="taphint">Tap card to flip back</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    var theCard = document.getElementById('theCard');
+    flipped = false;
+    attachCardEvents(theCard);
+  }
+
+  function doFlip(){
+    var theCard = document.getElementById('theCard');
+    if(!theCard) return;
+    flipped = !flipped;
+    theCard.classList.add('animating');
+    theCard.classList.toggle('flipped', flipped);
+  }
+
+  function goNext(){
+    if(index < deck.length){
+      index++;
+      renderCard();
+    }
+  }
+  function goPrev(){
+    if(index > 0){
+      index--;
+      renderCard();
+    }
+  }
+
+  function attachCardEvents(el){
+    el.addEventListener('click', function(e){
+      if(dragging) return;
+      doFlip();
+    });
+
+    el.addEventListener('touchstart', function(e){
+      var t = e.touches[0];
+      startX = t.clientX; startY = t.clientY; dragging = false; curDX = 0;
+      el.classList.remove('animating');
+    }, {passive:true});
+
+    el.addEventListener('touchmove', function(e){
+      if(startX === null) return;
+      var t = e.touches[0];
+      var dx = t.clientX - startX;
+      var dy = t.clientY - startY;
+      if(Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)){
+        dragging = true;
+        curDX = dx;
+        el.style.transform = 'translateX(' + dx + 'px) rotate(' + (dx/28) + 'deg)';
+        el.style.opacity = String(Math.max(0.35, 1 - Math.abs(dx)/380));
+      }
+    }, {passive:true});
+
+    el.addEventListener('touchend', function(){
+      if(dragging){
+        el.classList.add('animating');
+        if(curDX < -70){
+          el.style.transform = 'translateX(-140%) rotate(-18deg)';
+          el.style.opacity = '0';
+          setTimeout(goNext, 180);
+        } else if(curDX > 70){
+          el.style.transform = 'translateX(140%) rotate(18deg)';
+          el.style.opacity = '0';
+          setTimeout(goPrev, 180);
+        } else {
+          el.style.transform = '';
+          el.style.opacity = '1';
+        }
+      }
+      startX = null; startY = null;
+      setTimeout(function(){ dragging = false; }, 30);
+    });
+
+    // mouse drag for desktop testing
+    var mouseDown = false;
+    el.addEventListener('mousedown', function(e){
+      mouseDown = true; startX = e.clientX; startY = e.clientY; dragging = false; curDX = 0;
+      el.classList.remove('animating');
+    });
+    window.addEventListener('mousemove', function(e){
+      if(!mouseDown || startX === null) return;
+      var dx = e.clientX - startX;
+      if(Math.abs(dx) > 12){
+        dragging = true; curDX = dx;
+        el.style.transform = 'translateX(' + dx + 'px) rotate(' + (dx/28) + 'deg)';
+        el.style.opacity = String(Math.max(0.35, 1 - Math.abs(dx)/380));
+      }
+    });
+    window.addEventListener('mouseup', function(){
+      if(!mouseDown) return;
+      mouseDown = false;
+      if(dragging){
+        el.classList.add('animating');
+        if(curDX < -70){
+          el.style.transform = 'translateX(-140%) rotate(-18deg)';
+          el.style.opacity = '0';
+          setTimeout(goNext, 180);
+        } else if(curDX > 70){
+          el.style.transform = 'translateX(140%) rotate(18deg)';
+          el.style.opacity = '0';
+          setTimeout(goPrev, 180);
+        } else {
+          el.style.transform = '';
+          el.style.opacity = '1';
+        }
+      }
+      startX = null;
+      setTimeout(function(){ dragging = false; }, 30);
+    });
+  }
+
+  document.getElementById('prevBtn').addEventListener('click', goPrev);
+  document.getElementById('nextBtn').addEventListener('click', goNext);
+  document.getElementById('flipBtn').addEventListener('click', doFlip);
+  document.getElementById('hintBtn').addEventListener('click', function(){
+    hintOn = !hintOn;
+    if(!flipped) renderCard();
+  });
+  document.getElementById('shuffleBtn').addEventListener('click', function(){
+    shuffle(deck);
+    index = 0;
+    renderCard();
+  });
+  document.getElementById('restartbtn').addEventListener('click', function(){
+    shuffle(deck.length ? deck : ALL);
+    if(activeTopic === "All"){ deck = shuffle(ALL.slice()); } else { deck = shuffle(ALL.filter(function(c){return c.topic===activeTopic;})); }
+    index = 0;
+    donescreen.classList.remove('show');
+    renderCard();
+  });
+
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'ArrowRight') goNext();
+    else if(e.key === 'ArrowLeft') goPrev();
+    else if(e.key === ' '){ e.preventDefault(); doFlip(); }
+  });
+
+  buildChips();
+  renderCard();
+})();
+</script>
+</body>
+</html>
